@@ -251,7 +251,7 @@ export interface GroupUserPage {
  * filter is matched literally. Values are still parameterized by the driver — this is about a `%`
  * in the filter silently matching everything, not about injection.
  */
-function escapeLikePattern(value: string): string {
+export function escapeLikePattern(value: string): string {
   return value.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')
 }
 

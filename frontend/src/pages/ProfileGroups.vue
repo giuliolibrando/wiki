@@ -20,6 +20,42 @@
       </w-list>
     </div>
 
+    <!-- Only drawn for somebody an administrator has made manager of at least one group -->
+    <template v-if="state.managed.length > 0">
+      <div class="w-section-header mt-4">{{ t('profile.managedGroups') }}</div>
+      <div class="p-4">
+        <div class="text-body2">{{ t('profile.managedGroupsInfo') }}</div>
+        <w-list class="mt-6" bordered separator>
+          <w-item v-for="grp of state.managed" :key="grp.id">
+            <w-item-section avatar>
+              <w-avatar color="primary" text-color="white" icon="la:user-shield" rounded />
+            </w-item-section>
+            <w-item-section>
+              <w-item-label>
+                <strong>{{ grp.name }}</strong>
+              </w-item-label>
+              <w-item-label caption v-if="grp.isSuspended" class="text-negative">{{
+                t('profile.managedGroupSuspended')
+              }}</w-item-label>
+              <w-item-label caption v-else>{{
+                t('profile.managedGroupMemberCount', { count: grp.userCount }, grp.userCount)
+              }}</w-item-label>
+            </w-item-section>
+            <w-item-section side v-if="!grp.isSuspended">
+              <w-btn
+                class="acrylic-btn"
+                flat
+                no-caps
+                icon="la:users-cog"
+                color="primary"
+                :label="t(`profile.managedGroupManage`)"
+                @click="manageGroup(grp)" />
+            </w-item-section>
+          </w-item>
+        </w-list>
+      </div>
+    </template>
+
     <w-inner-loading :showing="state.loading > 0" />
   </w-page>
 </template>
@@ -27,9 +63,12 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
 
+import { dialog } from '@/composables/dialog'
 import { useMeta } from '@/composables/meta'
 import { notify } from '@/composables/notify'
 import { onMounted, reactive } from 'vue'
+
+import GroupMembersDialog from '@/components/GroupMembersDialog.vue'
 
 // I18N
 
@@ -45,6 +84,7 @@ useMeta(() => ({
 
 const state = reactive({
   groups: [],
+  managed: [],
   loading: 0
 })
 
@@ -69,9 +109,38 @@ async function fetchGroups() {
   state.loading--
 }
 
+/**
+ * The groups an administrator has delegated to this user (`groups/managed`). A failure here is not
+ * reported: most users manage nothing, and the section simply stays hidden.
+ */
+async function fetchManaged() {
+  state.loading++
+  try {
+    const managed = await API_CLIENT.get('groups/managed').json()
+    state.managed = managed ?? []
+  } catch {
+    state.managed = []
+  }
+  state.loading--
+}
+
+function manageGroup(grp) {
+  dialog({
+    component: GroupMembersDialog,
+    componentProps: { group: grp }
+  }).onOk((changed) => {
+    // -> Member counts here, and possibly one's own groups above, may have moved
+    if (changed) {
+      fetchGroups()
+      fetchManaged()
+    }
+  })
+}
+
 // MOUNTED
 
 onMounted(() => {
   fetchGroups()
+  fetchManaged()
 })
 </script>

@@ -123,6 +123,8 @@ export const AUDIT_ACTIONS = {
     'deleteGroup',
     'assignUserToGroup',
     'unassignUserFromGroup',
+    'assignGroupManager',
+    'unassignGroupManager',
     'createHook',
     'updateHook',
     'deleteHook',

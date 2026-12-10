@@ -760,6 +760,80 @@
           </div>
         </div>
       </w-page>
+      <!-- ----------------------------------------------------------------------- -->
+      <!-- MANAGERS -->
+      <!-- ----------------------------------------------------------------------- -->
+      <w-page v-else-if="route.params.section === `managers`">
+        <w-toolbar :class="dark.isActive ? `bg-dark-3 text-white` : `bg-white text-dark`">
+          <div class="text-subtitle1">{{ t('admin.groups.managers') }}</div>
+          <w-space />
+          <w-btn
+            class="mr-2 acrylic-btn"
+            icon="la:redo-alt"
+            flat
+            color="secondary"
+            @click="refreshManagers" />
+          <w-btn
+            class="mr-1"
+            unelevated
+            icon="la:user-shield"
+            :label="t(`admin.groups.addManager`)"
+            color="primary"
+            v-if="canManage && !state.group.isElevated"
+            @click="addManager" />
+        </w-toolbar>
+        <w-separator />
+        <div class="p-4">
+          <div class="text-body2 mb-4">{{ t('admin.groups.managersInfo') }}</div>
+          <!-- A delegation on an elevated group is never honoured by the server; say why rather than
+               offering a control that would only be refused -->
+          <w-banner
+            v-if="state.group.isElevated"
+            rounded
+            class="mb-4"
+            :class="dark.isActive ? `bg-negative text-white` : `bg-orange-1 text-orange-9`"
+            >{{ t('admin.groups.managersElevated') }}</w-banner
+          >
+          <w-banner
+            v-else-if="state.managers.length < 1 && !state.isLoadingManagers"
+            rounded
+            :class="dark.isActive ? `bg-dark-3 text-white` : `bg-grey-4 text-grey-9`"
+            >{{ t('admin.groups.managersNone') }}</w-banner
+          >
+          <w-card class="shadow-1" v-if="state.managers.length > 0">
+            <w-list separator>
+              <w-item v-for="mgr of state.managers" :key="mgr.id">
+                <w-item-section avatar>
+                  <w-avatar v-if="mgr.hasAvatar" size="md">
+                    <img :src="`/_user/` + mgr.id + `/avatar`" />
+                  </w-avatar>
+                  <w-avatar v-else size="md" color="primary" text-color="white" icon="la:user-shield" />
+                </w-item-section>
+                <w-item-section>
+                  <w-item-label>
+                    <strong>{{ mgr.name }}</strong>
+                  </w-item-label>
+                  <w-item-label caption v-if="mgr.handle">@{{ mgr.handle }}</w-item-label>
+                </w-item-section>
+                <w-item-section side v-if="canManage">
+                  <w-btn
+                    class="acrylic-btn"
+                    flat
+                    icon="la:user-minus"
+                    color="accent"
+                    :aria-label="t(`admin.groups.removeManager`)"
+                    @click="removeManager(mgr)">
+                    <w-tooltip anchor="center left" self="center right">{{
+                      t('admin.groups.removeManager')
+                    }}</w-tooltip>
+                  </w-btn>
+                </w-item-section>
+              </w-item>
+            </w-list>
+          </w-card>
+          <w-inner-loading :showing="state.isLoadingManagers" />
+        </div>
+      </w-page>
     </w-page-container>
   </w-layout>
 </template>
@@ -821,7 +895,9 @@ const state = reactive({
   usersFilter: '',
   usersPage: 1,
   usersPageSize: 15,
-  usersTotal: 0
+  usersTotal: 0,
+  managers: [],
+  isLoadingManagers: false
 })
 
 /*
@@ -845,6 +921,12 @@ const sections = computed(() => [
     text: t('admin.groups.users'),
     icon: 'la:user',
     usersTotal: true,
+    excludeGuests: true
+  },
+  {
+    key: 'managers',
+    text: t('admin.groups.managers'),
+    icon: 'la:user-shield',
     excludeGuests: true
   }
 ])
@@ -1347,6 +1429,8 @@ function checkRoute() {
     router.replace({ params: { section: 'overview' } })
   } else if (route.params.section === 'users') {
     refreshUsers()
+  } else if (route.params.section === 'managers') {
+    refreshManagers()
   }
 }
 
@@ -1758,6 +1842,77 @@ async function unassignUser(user) {
       })
     }
     state.isLoadingUsers = false
+  })
+}
+
+async function refreshManagers() {
+  state.isLoadingManagers = true
+  try {
+    const resp = await API_CLIENT.get(`groups/${adminStore.overlayOpts.id}/managers`).json()
+    state.managers = Array.isArray(resp) ? resp : []
+  } catch (err) {
+    notify({
+      type: 'negative',
+      message: t('admin.groups.managersLoadFailed'),
+      caption: apiErrorMessage(err)
+    })
+  }
+  state.isLoadingManagers = false
+}
+
+function addManager() {
+  dialog({
+    component: UserSearchDialog,
+    componentProps: {
+      title: t('admin.groups.addManagerTitle'),
+      excludeSystem: true
+    }
+  }).onOk(async (users) => {
+    state.isLoadingManagers = true
+    let added = 0
+    for (const usr of users) {
+      try {
+        await API_CLIENT.post(`groups/${state.group.id}/managers/${usr.id}`).json()
+        added++
+      } catch (err) {
+        notify({
+          type: 'negative',
+          message: t('admin.groups.addManagerFailed', { userName: usr.name }),
+          caption: apiErrorMessage(err)
+        })
+      }
+    }
+    if (added > 0) {
+      notify({
+        type: 'positive',
+        message: t('admin.groups.addManagerSuccess', { count: added }, added)
+      })
+    }
+    await refreshManagers()
+  })
+}
+
+function removeManager(user) {
+  confirm({
+    title: t('admin.groups.removeManager'),
+    message: t('admin.groups.removeManagerConfirm', { userName: user.name }),
+    cancel: true,
+    persistent: true
+  }).onOk(async () => {
+    state.isLoadingManagers = true
+    try {
+      await API_CLIENT.delete(`groups/${state.group.id}/managers/${user.id}`)
+      notify({
+        type: 'positive',
+        message: t('admin.groups.removeManagerSuccess')
+      })
+    } catch (err) {
+      notify({
+        type: 'negative',
+        message: apiErrorMessage(err)
+      })
+    }
+    await refreshManagers()
   })
 }
 

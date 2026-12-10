@@ -50,6 +50,7 @@ async function routes(app: FastifyInstance) {
   app.register(import('./feedback.ts'))
   app.register(import('./glossary.ts'))
   app.register(import('./groups.ts'), { prefix: '/groups' })
+  app.register(import('./groupManagers.ts'), { prefix: '/groups' })
   app.register(import('./hooks.ts'), { prefix: '/hooks' })
   app.register(import('./icons.ts'), { prefix: '/icons' })
   app.register(import('./import.ts'))

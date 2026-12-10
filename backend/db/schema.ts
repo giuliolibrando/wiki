@@ -2137,6 +2137,40 @@ export const userGroups = pgTable(
   ]
 )
 
+// GROUP MANAGERS ----------------------
+/**
+ * Who may staff a group without holding `write:groups` or `manage:groups`: a delegation, granted per
+ * group by an administrator who does hold one of them.
+ *
+ * A manager may add and remove the group's ordinary members and nothing else — not rename the group,
+ * not touch its rules or permissions, and not name or remove other managers. Being a manager does not
+ * make one a member, and being removed as a member does not end the delegation.
+ *
+ * **A delegation on an elevated group is never honoured.** Staffing a group carrying one of
+ * `ELEVATED_PERMISSIONS` is handing out that permission, so `groupManagers.mayStaff` asks whether the
+ * group is elevated at the moment of every change rather than only when the delegation is granted — a
+ * group that gains an elevated permission later suspends its managers without anybody having to
+ * remember to remove them. Neither is the guests group ever delegated. Kept apart from `userGroups`
+ * rather than as a flag on it because several writers (`setUserGroups`, SCIM) replace a user's
+ * membership rows wholesale, which would silently drop a flag.
+ */
+export const groupManagers = pgTable(
+  'groupManagers',
+  {
+    groupId: uuid()
+      .notNull()
+      .references(() => groups.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp().notNull().defaultNow()
+  },
+  (table) => [
+    primaryKey({ columns: [table.groupId, table.userId] }),
+    index('groupManagers_userId_idx').on(table.userId)
+  ]
+)
+
 // USER NOTIFICATION PREFS -------------
 /**
  * Which notifications one person has chosen to receive, and how.

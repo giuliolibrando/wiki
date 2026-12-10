@@ -46,7 +46,10 @@
             </w-item-section>
             <w-item-section>
               <w-item-label>{{ usr.name }}</w-item-label>
-              <w-item-label caption>{{ usr.email }}</w-item-label>
+              <!-- A candidates search answers lookups, which carry the handle and never the email -->
+              <w-item-label caption>{{
+                usr.email ?? (usr.handle ? `@${usr.handle}` : '')
+              }}</w-item-label>
             </w-item-section>
             <w-item-section side>
               <div class="flex flex-nowrap items-center">
@@ -54,11 +57,11 @@
                   <w-icon name="la:lock" color="pink" />
                   <w-tooltip>{{ t('admin.users.systemUser') }}</w-tooltip>
                 </span>
-                <span v-if="!usr.isActive" class="ml-2 inline-flex">
+                <span v-if="usr.isActive === false" class="ml-2 inline-flex">
                   <w-icon name="la:ban" color="pink" />
                   <w-tooltip>{{ t('admin.users.inactive') }}</w-tooltip>
                 </span>
-                <span v-if="!usr.isVerified" class="ml-2 inline-flex">
+                <span v-if="usr.isVerified === false" class="ml-2 inline-flex">
                   <w-icon name="la:envelope" color="orange" />
                   <w-tooltip>{{ t('admin.users.unverified') }}</w-tooltip>
                 </span>
@@ -138,6 +141,15 @@ const props = defineProps({
   excludeSystem: {
     type: Boolean,
     default: false
+  },
+  /**
+   * Search this endpoint instead of `users`, for a caller without `read:users`: a group manager
+   * picking accounts to add (`groups/managed/:groupId/candidates`). It takes `query` rather than
+   * `filter` and answers lookups, already limited to who may be added.
+   */
+  candidatesUrl: {
+    type: String,
+    default: ''
   }
 })
 
@@ -186,15 +198,23 @@ watch(() => state.currentPage, load)
 async function load() {
   state.loading++
   try {
-    const resp = await API_CLIENT.get('users', {
-      searchParams: {
-        ...(state.search ? { filter: state.search } : {}),
-        ...(props.assignableToGroupId ? { assignableToGroupId: props.assignableToGroupId } : {}),
-        ...(props.excludeSystem ? { excludeSystem: true } : {}),
-        page: state.currentPage,
-        limit: state.pageSize
-      }
-    }).json()
+    const resp = props.candidatesUrl
+      ? await API_CLIENT.get(props.candidatesUrl, {
+          searchParams: {
+            ...(state.search ? { query: state.search } : {}),
+            page: state.currentPage,
+            limit: state.pageSize
+          }
+        }).json()
+      : await API_CLIENT.get('users', {
+          searchParams: {
+            ...(state.search ? { filter: state.search } : {}),
+            ...(props.assignableToGroupId ? { assignableToGroupId: props.assignableToGroupId } : {}),
+            ...(props.excludeSystem ? { excludeSystem: true } : {}),
+            page: state.currentPage,
+            limit: state.pageSize
+          }
+        }).json()
     state.total = resp?.total ?? 0
     state.users = resp?.users ?? []
   } catch (err) {

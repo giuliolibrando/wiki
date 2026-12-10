@@ -68,7 +68,7 @@ before working in an area — and add to it there, not here:
   `storage` (storage targets, delivery, the git sync), `comments`, `app-shell-seo`,
   `distributing-blocks` (the `.wkblock` package), `emails`, `excalidraw`, `analytics`,
   `live-notes`, `audit-log`, `notifications`, `mcp`, `page-lifecycle`, `page-templates`, `glossary`,
-  `feedback-boards`, `metrics`, `icons`, `page-paths` (path segments, the ltree encoding),
+  `feedback-boards`, `group-managers` (delegating one group's membership to a non-admin), `metrics`, `icons`, `page-paths` (path segments, the ltree encoding),
   `personal-access-tokens` (`config.scope`, `requestUser(req)`), `content-fixes` (Check and Fix
   Content: the fixes, the browser-driven run, one commit per run), `image-editor` (the file
   manager's image editor and resize), `maintenance` (a site's read-only / restricted mode,

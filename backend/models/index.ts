@@ -13,6 +13,7 @@ import { extensions } from './extensions.ts'
 import { feedback } from './feedback.ts'
 import { flags } from './flags.ts'
 import { glossary } from './glossary.ts'
+import { groupManagers } from './groupManagers.ts'
 import { groups } from './groups.ts'
 import { hooks } from './hooks.ts'
 import { icons } from './icons.ts'
@@ -72,6 +73,7 @@ export default {
   feedback,
   flags,
   glossary,
+  groupManagers,
   groups,
   hooks,
   icons,
